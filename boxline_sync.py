@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Boxline Local IBKR Bridge v2.2 (USD SPX on CBOE + EUR ESTX50 on Eurex)
+Boxline Local IBKR Bridge v2.3 (USD SPX on CBOE + EUR ESTX50 on Eurex)
 Runs 100% locally against your own TWS or IB Gateway session, plus standalone
 Portfolio Margin & Section 1256 after-tax break-even mode (--compare-pm).
 Zero custody. Zero third-party credentials. Never transmits live orders.
@@ -367,7 +367,7 @@ def run_compare_pm(market_arg: str, borrow: float, nlv: float, months: int, tax_
         print(json.dumps(result, indent=2))
         return
 
-    print(f"Boxline v2.2.0 Portfolio Margin & After-Tax Box Comparator ({market_key})")
+    print(f"Boxline v2.3.1 Portfolio Margin & After-Tax Box Comparator ({market_key})")
     print(
         f"Book: {sym}{int(round(nlv)):,} NLV | Borrow: {sym}{int(round(borrow)):,} | Term: {months}m | Benchmark: {benchmark:.2f}%"
     )
@@ -393,16 +393,172 @@ def run_compare_pm(market_arg: str, borrow: float, nlv: float, months: int, tax_
     print(f"Live interactive curve & WhatIf TWS Basket CSV: {deep_link}")
 
 
+def connection_hint(port: int) -> str:
+    if port == 4001:
+        return (
+            "IB Gateway is not accepting API connections on 4001. Open IB Gateway, log in, then "
+            "Configure > Settings > API > check Enable ActiveX and Socket Clients and allow 127.0.0.1."
+        )
+    if port == 7497:
+        return (
+            "TWS paper is not accepting API connections on 7497. In TWS paper, Global Configuration > "
+            "API > Settings > check Enable ActiveX and Socket Clients and allow 127.0.0.1."
+        )
+    if port == 7496:
+        return (
+            "TWS live is not accepting API connections on 7496. In TWS, Global Configuration > "
+            "API > Settings > check Enable ActiveX and Socket Clients and allow 127.0.0.1."
+        )
+    return (
+        "Check that the app is running, API access is enabled, and the port matches 4001 (Gateway), "
+        "7497 (TWS paper) or 7496 (TWS live)."
+    )
+
+
+
+def run_doctor(host: str = "127.0.0.1", as_json: bool = False) -> int:
+    import socket
+    import importlib.util
+    import json
+    import urllib.request
+    import sys
+
+    PORTS = [
+        (4001, "IB Gateway (Live)"),
+        (4002, "IB Gateway (Paper)"),
+        (7496, "TWS (Live)"),
+        (7497, "TWS (Paper)"),
+    ]
+    RATES_URL = "https://boxline-ibkr.vuto-lilt.workers.dev/api/rates"
+
+    def _port_open(port: int) -> bool:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(0.35)
+        try:
+            return sock.connect_ex((host, port)) == 0
+        except OSError:
+            return False
+        finally:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    def _module_installed(name: str) -> bool:
+        try:
+            return importlib.util.find_spec(name) is not None
+        except (ImportError, ValueError):
+            return False
+
+    def _check_rates():
+        try:
+            req = urllib.request.Request(
+                RATES_URL,
+                headers={"User-Agent": "boxline-sync-doctor/1.0", "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                payload = json.loads(resp.read().decode("utf-8", "replace"))
+            if not isinstance(payload, dict):
+                return False, {}
+            rates = {
+                "sofrPct": payload.get("sofrPct"),
+                "estrPct": payload.get("estrPct"),
+                "spxSpot": payload.get("spxSpot"),
+            }
+            return True, rates
+        except Exception:
+            return False, {}
+
+    ports = [{"port": p, "label": label, "open": _port_open(p)} for p, label in PORTS]
+    open_ports = [entry["port"] for entry in ports if entry["open"]]
+
+    ib_async_installed = _module_installed("ib_async")
+    ib_insync_installed = _module_installed("ib_insync")
+    live_rates_ok, rates = _check_rates()
+
+    if 4002 in open_ports:
+        recommended_command = "python3 boxline_sync.py --port 4002 --whatif"
+        next_action = "Paper Gateway is listening. Run the recommended command."
+    elif 4001 in open_ports:
+        recommended_command = "python3 boxline_sync.py --port 4001 --whatif"
+        next_action = "Live Gateway is listening. Run the recommended command."
+    elif 7497 in open_ports:
+        recommended_command = "python3 boxline_sync.py --port 7497 --whatif"
+        next_action = "Paper TWS is listening. Run the recommended command."
+    elif 7496 in open_ports:
+        recommended_command = "python3 boxline_sync.py --port 7496 --whatif"
+        next_action = "Live TWS is listening. Run the recommended command."
+    else:
+        recommended_command = "python3 boxline_sync.py --compare-pm"
+        next_action = (
+            "No IBKR API port is open. In IB Gateway open Configure > Settings > API > Settings, "
+            "enable ActiveX and Socket Clients, allow 127.0.0.1, then rerun this doctor."
+        )
+
+    if as_json:
+        report = {
+            "host": host,
+            "ports": ports,
+            "openPorts": open_ports,
+            "ibAsyncInstalled": ib_async_installed,
+            "ibInsyncInstalled": ib_insync_installed,
+            "liveRatesOk": live_rates_ok,
+            "recommendedCommand": recommended_command,
+            "nextAction": next_action,
+        }
+        sys.stdout.write(json.dumps(report, indent=2) + "\n")
+        return 0
+
+    out = []
+    out.append("Boxline Sync Doctor")
+    out.append("host: " + host)
+    out.append("")
+    out.append("Port scan (0.35s timeout)")
+    for entry in ports:
+        status = "OPEN" if entry["open"] else "closed"
+        out.append("  %d  %-20s %s" % (entry["port"], entry["label"], status))
+    out.append("")
+    out.append("Python driver")
+    if ib_async_installed:
+        out.append("  ib_async installed")
+    elif ib_insync_installed:
+        out.append("  ib_insync installed (legacy), upgrade with: pip install ib_async")
+    else:
+        out.append("  no driver found, install with: pip install ib_async")
+    out.append("")
+    out.append("Live benchmark feed (NY Fed SOFR / ECB ESTR)")
+    if live_rates_ok:
+        out.append(
+            "  reachable  sofrPct=%s  estrPct=%s  spxSpot=%s"
+            % (rates.get("sofrPct"), rates.get("estrPct"), rates.get("spxSpot"))
+        )
+    else:
+        out.append("  unreachable (offline is fine, cached rates will be used)")
+    out.append("")
+    out.append("Next command")
+    out.append("  " + recommended_command)
+    if not open_ports:
+        out.append("")
+        out.append("No API port open. Fix in IB Gateway:")
+        out.append("  Configure > Settings > API > Settings > Enable ActiveX and Socket Clients")
+        out.append("  Allow connection from 127.0.0.1, then rerun this doctor.")
+        out.append("  Offline compare needs no TWS: python3 boxline_sync.py --compare-pm")
+    out.append("")
+    sys.stdout.write("\n".join(out) + "\n")
+    return 0
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Boxline local IBKR telemetry + USD SPX / EUR ESTX50 box planner v2.2")
+    parser = argparse.ArgumentParser(description="Boxline local IBKR telemetry + USD SPX / EUR ESTX50 box planner v2.3")
     parser.add_argument("--market", choices=["spx", "estx50"], default="spx", help="spx (USD CBOE) or estx50 (EUR Eurex for IBIE)")
     parser.add_argument("--host", default="127.0.0.1", help="IB Gateway / TWS host")
-    parser.add_argument("--port", type=int, default=7496, help="7496 TWS live, 7497 paper, 4001 Gateway")
+    parser.add_argument("--port", type=int, default=4001, help="4001 IB Gateway, 7497 TWS paper, 7496 TWS live")
     parser.add_argument("--client-id", type=int, default=42, help="API client ID")
     parser.add_argument("--bills", type=float, default=15000.0, help="Monthly credit card bills in account currency")
     parser.add_argument("--borrow", type=float, default=500000.0, help="Target box borrow amount for --compare-pm")
     parser.add_argument("--nlv", type=float, default=6000000.0, help="Portfolio NLV for --compare-pm")
     parser.add_argument("--tax", type=float, default=24.0, help="Effective Section 1256 60/40 blended cap-gains tax rate (%%)")
+    parser.add_argument("--doctor", action="store_true", help="Scan local IB Gateway/TWS ports (4001/4002/7496/7497), check ib_async, and print exact next command")
     parser.add_argument("--compare-pm", action="store_true", help="Run standalone Portfolio Margin vs Short Box after-tax comparison (no TWS needed)")
     parser.add_argument("--json", action="store_true", help="Output JSON in --compare-pm mode")
     parser.add_argument(
@@ -418,6 +574,8 @@ def main() -> None:
     parser.add_argument("--open-url", action="store_true", help="Print privacy-safe browser #hash URL for Boxline")
     args = parser.parse_args()
 
+    if args.doctor:
+        raise SystemExit(run_doctor(host=args.host, as_json=args.json))
     if args.compare_pm:
         run_compare_pm(args.market, args.borrow, args.nlv, args.months, args.tax, args.json)
         return
@@ -436,6 +594,7 @@ def main() -> None:
         ib.connect(args.host, args.port, clientId=args.client_id, readonly=not args.whatif, timeout=8)
     except Exception as exc:
         print(f"Could not connect to IBKR at {args.host}:{args.port}: {exc}", file=sys.stderr)
+        print(connection_hint(args.port), file=sys.stderr)
         sys.exit(2)
 
     try:
