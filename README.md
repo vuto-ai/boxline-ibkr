@@ -1,0 +1,69 @@
+# boxline-ibkr: Non-Custodial IBKR Box Spread & WhatIf Margin CLI
+
+Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
+
+- **Live Web Calculator & Workspace**: [https://boxline-ibkr.vercel.app](https://boxline-ibkr.vercel.app)
+- **Live JSON Rates & Quote API**: [https://boxline-ibkr.vercel.app/api/rates](https://boxline-ibkr.vercel.app/api/rates) · [OpenAPI 3.1](https://boxline-ibkr.vercel.app/openapi.json)
+- **Official MCP Server (`app.vercel.boxline-ibkr/boxline`)**: `https://boxline-ibkr.vercel.app/api/mcp`
+
+## Why Boxline Exists
+
+1. **Zero RIA Custody or 0.50% AUM Drag**: Advisory box-spread wrappers charge ~0.50%/yr on borrowed principal and require linking an external advisor to your brokerage account ([Break-Even Calculator vs SyntheticFi](https://boxline-ibkr.vercel.app/syntheticfi-alternative) · [vs Haven Finance](https://boxline-ibkr.vercel.app/haven-finance-alternative)). Above $398,000 borrowed, flat software beats a 0.50% percentage fee every year.
+2. **IBIE (EU) Margin Cash Withdrawal Workaround**: Interactive Brokers Ireland restricts direct margin cash withdrawals. A 4-leg European cash-settled **ESTX50** short box on Eurex credits settled EUR option proceeds near **ECB ESTR + 30 bps** without selling appreciated equities ([IBIE EU Eurex Playbook](https://boxline-ibkr.vercel.app/ibie-eu-box-spread)).
+3. **Fix IBKR `"Guaranteed-to-Lose combination orders are not allowed"`**: Short box spreads borrow cash today and repay fixed face value at expiration. Routing all 4 legs (`[SELL Call K1, BUY Put K1, BUY Call K2, SELL Put K2]`) as one atomic CBOE/Eurex `BAG` combo with `BUY` + negative limit credit and running `whatIfOrder` first eliminates blind TWS rejects ([IBKR Combo Reject Fix](https://boxline-ibkr.vercel.app/ibkr-guaranteed-to-lose-fix)).
+4. **IRC Section 1256 (60/40 Form 6781) After-Tax Math**: SPX index options report 60% long-term / 40% short-term capital gain or loss regardless of holding period, unlike non-deductible personal consumption margin interest ([Section 1256 Calculator](https://boxline-ibkr.vercel.app/spx-section-1256-tax-calculator)).
+5. **Keep Your Existing Cards Globally**: Wrap Amex, Chase, Wise, or Revolut across IBLLC (US), IBIE (EU), IBUK (UK), IBSG (SG), and IBHK (HK) instead of switching to a $300/yr US-only broker card ([vs Karta Visa](https://boxline-ibkr.vercel.app/karta-ibkr-alternative)).
+
+## Security & Zero-Custody Architecture
+
+- Connects strictly to `127.0.0.1` against your own local TWS or IB Gateway socket (`7496` live read-only, `7497` paper, `4001`/`4002` IB Gateway).
+- **Never transmits live orders**: read-only telemetry by default; `--whatif` calls IBKR's dry-run `whatIfOrder` margin preview with `transmit=False`, and `--csv` writes `Transmit=FALSE`.
+- **Zero telemetry upload**: your account ID, Net Liquidation Value, and margin numbers never leave your machine (`--open-url` passes figures strictly via browser-only `#hash` fragment).
+
+## Quickstart
+
+```bash
+pip install ib_async
+curl -fsSL https://boxline-ibkr.vercel.app/boxline_sync.py -o boxline_sync.py
+
+# 1. Read-only USD SPX 12-month box quote + local browser workspace #hash URL
+python3 boxline_sync.py --market spx --port 7496 --bills 20000 --months 12 --open-url
+
+# 2. IBIE / EU EUR ESTX50 Eurex box + dry-run WhatIf margin check + TWS Basket CSV
+python3 boxline_sync.py --market estx50 --port 7497 --bills 15000 --months 12 --whatif --csv boxline_estx50.csv
+
+# 3. 3-year or 5-year fixed-term SPX box ladder check
+python3 boxline_sync.py --market spx --port 7497 --bills 25000 --months 60 --whatif
+```
+
+## Use in Claude Code, Cursor, or Quant Agents (MCP)
+
+Boxline is published on the Official Model Context Protocol Registry (`app.vercel.boxline-ibkr/boxline`) as a zero-auth streamable HTTP MCP server:
+
+```json
+{
+  "mcpServers": {
+    "boxline-ibkr": {
+      "type": "http",
+      "url": "https://boxline-ibkr.vercel.app/api/mcp"
+    }
+  }
+}
+```
+
+Available live tools:
+- `get_live_sofr_and_estr_rates`: Live NY Fed SOFR, ECB ESTR, US Treasury 3M-5Y par yield curve, SPX & ESTX50 spot.
+- `price_ibkr_short_box_spread`: Exact 4-leg strikes, implied APR, Section 1256 after-tax APR, and untransmitted TWS Basket CSV.
+- `get_box_spread_term_curve`: Full 3M to 5Y box spread term structure vs tiered IBKR Pro margin.
+- `compare_syntheticfi_karta_break_even`: Dollar break-even vs 0.50% RIA wrappers and broker margin cards.
+
+## Public JSON API
+
+```bash
+curl -s "https://boxline-ibkr.vercel.app/api/quote?borrow=500000&months=12&nlv=3000000&market=SPX_USD" | jq .
+curl -s "https://boxline-ibkr.vercel.app/api/curve?borrow=500000&nlv=3000000&market=ESTX50_EUR" | jq .
+```
+
+## Disclaimer
+
+Boxline is non-custodial financial engineering software, not a bank, broker-dealer, or registered investment advisor. Indicative quotes use live public benchmarks plus exchange complex-order-book spread estimates. Always inspect live CBOE or Eurex quotes and consult a qualified CPA regarding Section 1256 tax treatment in your jurisdiction.

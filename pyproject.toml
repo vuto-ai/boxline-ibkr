@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "boxline-ibkr"
+version = "2.1.0"
+description = "Read-only Interactive Brokers (TWS / IB Gateway) short box spread calculator, WhatIf margin verifier, and untransmitted Basket CSV generator for USD SPX (CBOE) and EUR ESTX50 (Eurex)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["ib_async>=1.0.0"]
+keywords = [
+  "interactive-brokers",
+  "ibkr",
+  "box-spread",
+  "spx",
+  "estx50",
+  "section-1256",
+  "sofr",
+  "tws",
+  "ib-gateway",
+  "quant-finance",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Financial and Insurance Industry",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
+
+[project.urls]
+Homepage = "https://boxline-ibkr.vercel.app"
+Calculator = "https://boxline-ibkr.vercel.app/app"
+Documentation = "https://boxline-ibkr.vercel.app/llms.txt"
+OpenAPI = "https://boxline-ibkr.vercel.app/openapi.json"
+MCP = "https://boxline-ibkr.vercel.app/api/mcp"
+
+[project.scripts]
+boxline-sync = "boxline_ibkr.cli:main"

@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""
+Boxline Local IBKR Bridge v2.1 (USD SPX on CBOE + EUR ESTX50 on Eurex)
+Runs 100% locally against your own TWS or IB Gateway session.
+Zero custody. Zero third-party credentials. Never transmits live orders.
+
+Solves IBKR "Guaranteed-to-Lose combination orders are not allowed" note:
+In TWS: Global Configuration -> Presets -> Options -> Precautionary Settings ->
+uncheck "Bypass Order Precautions" only if needed or route via CBOE/EUREX combo
+with explicit limit credit on the 4-leg BAG contract after inspecting WhatIf.
+
+Install:
+    pip install ib_async
+
+Examples:
+    python3 boxline_sync.py --market spx --port 7496 --bills 15000 --months 12 --open-url
+    python3 boxline_sync.py --market estx50 --port 7496 --bills 10000 --months 12 --open-url
+    python3 boxline_sync.py --market spx --port 7497 --bills 15000 --months 12 --whatif --csv boxline_basket.csv
+"""
+
+import argparse
+import calendar
+import csv
+import datetime as dt
+import json
+import math
+import sys
+import urllib.parse
+import urllib.request
+
+try:
+    from ib_async import IB, ComboLeg, Contract, LimitOrder, Option
+except ImportError:
+    print("Missing dependency: run `pip install ib_async` first.", file=sys.stderr)
+    sys.exit(1)
+
+BOXLINE_APP_URL = "https://boxline-ibkr.vercel.app/app"
+
+
+def third_friday_expiry(months_ahead: int) -> tuple[str, int]:
+    today = dt.date.today()
+    total_months = (today.year * 12 + (today.month - 1)) + months_ahead
+    year, month = total_months // 12, (total_months % 12) + 1
+    cal = calendar.monthcalendar(year, month)
+    fridays = [week[calendar.FRIDAY] for week in cal if week[calendar.FRIDAY] != 0]
+    exp_date = dt.date(year, month, fridays[2])
+    dte = max(14, (exp_date - today).days)
+    return exp_date.strftime("%Y%m%d"), dte
+
+
+def fetch_boxline_market_rates() -> dict:
+    fallback = {
+        "sofrPct": 3.91,
+        "estrPct": 2.44,
+        "spxSpot": 7258.0,
+        "estx50Spot": 6171.0,
+        "cboeSpreadBps": 28,
+        "eurexSpreadBps": 30,
+        "treasuryCurve": {
+            "m3": 4.38,
+            "m6": 4.54,
+            "m12": 4.70,
+            "m24": 4.78,
+            "m36": 4.74,
+            "m60": 4.78,
+        },
+    }
+    try:
+        req = urllib.request.Request(
+            "https://boxline-ibkr.vercel.app/api/rates",
+            headers={"User-Agent": "boxline-sync/2.1"},
+        )
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict) and data.get("spxSpot"):
+                return data
+    except Exception:
+        pass
+    return fallback
+
+
+def pick_matched_rate(market_key: str, months: int, rates: dict) -> float:
+    if market_key == "estx50":
+        estr = float(rates.get("estrPct", 2.44))
+        slope = 0.14 if months >= 12 else 0.05
+        spread_bps = float(rates.get("eurexSpreadBps", 30))
+        return round(estr + slope + spread_bps / 100.0, 2)
+
+    curve = rates.get("treasuryCurve") or {}
+    m24 = float(curve.get("m24", 4.78))
+    m36 = float(curve.get("m36", m24))
+    m60 = float(curve.get("m60", m36))
+    points = [
+        (3, float(curve.get("m3", 4.38))),
+        (6, float(curve.get("m6", 4.54))),
+        (12, float(curve.get("m12", 4.70))),
+        (24, m24),
+        (36, m36),
+        (60, m60),
+    ]
+    base = points[-1][1]
+    if months <= points[0][0]:
+        base = points[0][1]
+    else:
+        for (m1, r1), (m2, r2) in zip(points, points[1:]):
+            if m1 <= months <= m2:
+                w = (months - m1) / (m2 - m1)
+                base = r1 + w * (r2 - r1)
+                break
+    spread_bps = float(rates.get("cboeSpreadBps", 28))
+    return round(base + spread_bps / 100.0, 2)
+
+
+def build_box_params(market_key: str, target_borrow: int, months: int, spot: float, apr_pct: float) -> dict:
+    is_eur = market_key == "estx50"
+    symbol = "ESTX50" if is_eur else "SPX"
+    exchange = "EUREX" if is_eur else "CBOE"
+    currency = "EUR" if is_eur else "USD"
+    multiplier = 10 if is_eur else 100
+
+    expiry_ibkr, dte = third_friday_expiry(months)
+    years = dte / 365.0
+    rate = apr_pct / 100.0
+    face_needed = target_borrow * ((1.0 + rate) ** years)
+
+    widths = [50, 100, 250, 500, 1000, 2500, 5000] if is_eur else [25, 50, 100, 250, 500, 1000, 2500]
+    width = widths[-1]
+    for candidate in widths:
+        if math.ceil(face_needed / (candidate * multiplier)) <= 60:
+            width = candidate
+            break
+
+    tick_step = 10.0 if is_eur else 20.0
+    limit_credit = round((width / ((1.0 + rate) ** years)) * tick_step) / tick_step
+    credit_per_contract = limit_credit * multiplier
+
+    contracts = max(1, math.ceil(face_needed / (width * multiplier)))
+    while credit_per_contract * contracts < target_borrow and contracts < 10_000:
+        contracts += 1
+
+    face_value = contracts * width * multiplier
+    strike_tick = 50 if is_eur else 25
+    spot_tick = int(round(spot / strike_tick) * strike_tick)
+    half_width = int(round((width / 2.0) / strike_tick) * strike_tick)
+    lower_strike = max(1000, spot_tick - half_width)
+    upper_strike = lower_strike + width
+    net_proceeds = round(credit_per_contract * contracts, 2)
+
+    return {
+        "market": "ESTX50_EUR" if is_eur else "SPX_USD",
+        "symbol": symbol,
+        "exchange": exchange,
+        "currency": currency,
+        "multiplier": multiplier,
+        "expiryIbkr": expiry_ibkr,
+        "daysToExpiry": dte,
+        "contracts": contracts,
+        "strikeWidth": width,
+        "lowerStrike": lower_strike,
+        "upperStrike": upper_strike,
+        "limitCreditPerContract": limit_credit,
+        "faceValue": face_value,
+        "estimatedNetProceeds": net_proceeds,
+        "targetAprPct": apr_pct,
+        "legs": [
+            {"action": "SELL", "right": "C", "strike": lower_strike, "symbol": symbol, "exchange": exchange, "currency": currency, "expiry": expiry_ibkr},
+            {"action": "BUY", "right": "P", "strike": lower_strike, "symbol": symbol, "exchange": exchange, "currency": currency, "expiry": expiry_ibkr},
+            {"action": "BUY", "right": "C", "strike": upper_strike, "symbol": symbol, "exchange": exchange, "currency": currency, "expiry": expiry_ibkr},
+            {"action": "SELL", "right": "P", "strike": upper_strike, "symbol": symbol, "exchange": exchange, "currency": currency, "expiry": expiry_ibkr},
+        ],
+    }
+
+
+def write_tws_basket_csv(path: str, box: dict) -> None:
+    fieldnames = [
+        "Action",
+        "Quantity",
+        "Symbol",
+        "SecType",
+        "LastTradeDateOrContractMonth",
+        "Strike",
+        "Right",
+        "Exchange",
+        "Currency",
+        "OrderType",
+        "LmtPrice",
+        "ComboLimitCredit",
+        "TimeInForce",
+        "Transmit",
+        "Note",
+    ]
+    combo_credit = f"{-abs(box['limitCreditPerContract']):.2f}"
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer.writeheader()
+        for leg in box["legs"]:
+            writer.writerow(
+                {
+                    "Action": leg["action"],
+                    "Quantity": box["contracts"],
+                    "Symbol": leg["symbol"],
+                    "SecType": "OPT",
+                    "LastTradeDateOrContractMonth": leg["expiry"],
+                    "Strike": leg["strike"],
+                    "Right": leg["right"],
+                    "Exchange": leg["exchange"],
+                    "Currency": leg["currency"],
+                    "OrderType": "LMT",
+                    "LmtPrice": "",
+                    "ComboLimitCredit": combo_credit,
+                    "TimeInForce": "DAY",
+                    "Transmit": "FALSE",
+                    "Note": "Stage as 4-leg BAG combo in TWS; never transmit standalone legs",
+                }
+            )
+
+
+def run_whatif_preview(ib: IB, box: dict) -> dict:
+    opts = [
+        Option(
+            box["symbol"],
+            leg["expiry"],
+            leg["strike"],
+            leg["right"],
+            box["exchange"],
+            currency=box["currency"],
+            tradingClass="OESX" if box["symbol"] == "ESTX50" else "SPX",
+        )
+        for leg in box["legs"]
+    ]
+    qualified = ib.qualifyContracts(*opts)
+    if len(qualified) != 4 or any(not getattr(c, "conId", 0) for c in qualified):
+        return {"ok": False, "error": f"Could not qualify all 4 {box['symbol']} {box['exchange']} legs for this expiry."}
+
+    bag = Contract(
+        symbol=box["symbol"],
+        secType="BAG",
+        currency=box["currency"],
+        exchange=box["exchange"],
+        comboLegs=[
+            ComboLeg(conId=contract.conId, ratio=1, action=leg["action"], exchange=box["exchange"])
+            for contract, leg in zip(qualified, box["legs"])
+        ],
+    )
+    order = LimitOrder(
+        action="BUY",
+        totalQuantity=box["contracts"],
+        lmtPrice=-abs(box["limitCreditPerContract"]),
+        tif="DAY",
+        transmit=False,
+        whatIf=True,
+    )
+    state = ib.whatIfOrder(bag, order)
+    return {
+        "ok": True,
+        "initMarginChange": getattr(state, "initMarginChange", None),
+        "maintMarginChange": getattr(state, "maintMarginChange", None),
+        "equityWithLoanAfter": getattr(state, "equityWithLoanAfter", None),
+        "commission": getattr(state, "commission", None),
+        "warningText": getattr(state, "warningText", ""),
+    }
+
+
+def _is_num(v: str) -> bool:
+    try:
+        float(v)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Boxline local IBKR telemetry + USD SPX / EUR ESTX50 box planner v2.1")
+    parser.add_argument("--market", choices=["spx", "estx50"], default="spx", help="spx (USD CBOE) or estx50 (EUR Eurex for IBIE)")
+    parser.add_argument("--host", default="127.0.0.1", help="IB Gateway / TWS host")
+    parser.add_argument("--port", type=int, default=7496, help="7496 TWS live, 7497 paper, 4001 Gateway")
+    parser.add_argument("--client-id", type=int, default=42, help="API client ID")
+    parser.add_argument("--bills", type=float, default=15000.0, help="Monthly credit card bills in account currency")
+    parser.add_argument(
+        "--months",
+        type=int,
+        choices=[3, 6, 9, 12, 24, 36, 60],
+        default=12,
+        help="Box spread duration in months (3, 6, 9, 12, 24, 36, 60)",
+    )
+    parser.add_argument("--rate", type=float, default=None, help="Override target box borrow APR (%)")
+    parser.add_argument("--whatif", action="store_true", help="Run IBKR non-transmitting whatIfOrder margin preview")
+    parser.add_argument("--csv", default="", help="Write untransmitted TWS Basket CSV to path")
+    parser.add_argument("--open-url", action="store_true", help="Print privacy-safe browser #hash URL for Boxline")
+    args = parser.parse_args()
+
+    market = fetch_boxline_market_rates()
+    apr_pct = args.rate if args.rate is not None else pick_matched_rate(args.market, args.months, market)
+    spot = float(market.get("estx50Spot", 6171.0) if args.market == "estx50" else market.get("spxSpot", 7258.0))
+    ccy = "EUR" if args.market == "estx50" else "USD"
+
+    ib = IB()
+    try:
+        ib.connect(args.host, args.port, clientId=args.client_id, readonly=not args.whatif, timeout=8)
+    except Exception as exc:
+        print(f"Could not connect to IBKR at {args.host}:{args.port}: {exc}", file=sys.stderr)
+        sys.exit(2)
+
+    try:
+        rows = [
+            row
+            for row in ib.accountSummary()
+            if row.currency in (ccy, "BASE") and _is_num(row.value)
+        ]
+        summary: dict[str, float] = {}
+        for row in rows:
+            if row.currency == ccy:
+                summary[row.tag] = float(row.value)
+        for row in rows:
+            if row.currency == "BASE":
+                summary[row.tag] = float(row.value)
+        nlv = summary.get("NetLiquidation", 0.0)
+        excess = summary.get("ExcessLiquidity", 0.0)
+        cash = summary.get("TotalCashValue", 0.0)
+        maint = summary.get("MaintMarginReq", 0.0)
+        sma = summary.get("SMA", 0.0)
+
+        target_borrow = max(10_000, int(math.ceil((args.bills * args.months) / 10_000.0) * 10_000))
+        cushion_pct = (excess / nlv * 100.0) if nlv > 0 else 0.0
+        box = build_box_params(args.market, target_borrow, args.months, spot, apr_pct)
+
+        if args.csv:
+            write_tws_basket_csv(args.csv, box)
+
+        whatif_result = None
+        if args.whatif:
+            try:
+                whatif_result = run_whatif_preview(ib, box)
+            except Exception as exc:
+                whatif_result = {"ok": False, "error": str(exc)}
+
+        report = {
+            "schema": "boxline-ibkr-snapshot-v2.1",
+            "market": box["market"],
+            "currency": ccy,
+            "unit": ccy,
+            "mode": "whatif_preview_no_transmit" if args.whatif else "read_only_local_bridge",
+            "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "netLiquidationUsd": round(nlv, 2),
+            "excessLiquidityUsd": round(excess, 2),
+            "settledCashUsd": round(cash, 2),
+            "maintMarginReqUsd": round(maint, 2),
+            "smaUsd": round(sma, 2),
+            "excessCushionPct": round(cushion_pct, 2),
+            "recommendedBoxBorrowUsd": target_borrow,
+            "boxProposal": box,
+            "whatIfMarginPreview": whatif_result,
+            "ibkrRejectTip": "If TWS displays 'Guaranteed-to-Lose combination orders are not allowed', route as a single 4-leg CBOE/EUREX BAG with negative limit credit or check TWS Order Precautions.",
+            "note": "Dry-run only. Zero orders transmitted. Paste this JSON in Boxline -> IBKR Bridge (stays 100% local in browser).",
+        }
+        if args.csv:
+            report["twsBasketCsvPath"] = args.csv
+
+        if args.open_url:
+            frag = urllib.parse.urlencode(
+                {
+                    "nlv": int(round(nlv)),
+                    "borrow": target_borrow,
+                    "term": args.months,
+                    "cash": int(round(max(0.0, cash))),
+                    "market": box["market"],
+                }
+            )
+            report["localBrowserImportUrl"] = f"{BOXLINE_APP_URL}#{frag}"
+
+        print(json.dumps(report, indent=2))
+    finally:
+        ib.disconnect()
+
+
+if __name__ == "__main__":
+    main()
