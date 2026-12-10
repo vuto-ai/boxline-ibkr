@@ -2,9 +2,9 @@
 
 Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
 
-- **Live Web Calculator & Workspace**: [https://boxline-ibkr.vercel.app](https://boxline-ibkr.vercel.app)
-- **Live JSON Rates & Quote API**: [https://boxline-ibkr.vercel.app/api/rates](https://boxline-ibkr.vercel.app/api/rates) · [OpenAPI 3.1](https://boxline-ibkr.vercel.app/openapi.json)
-- **Official MCP Server (`app.vercel.boxline-ibkr/boxline`)**: `https://boxline-ibkr.vercel.app/api/mcp`
+- **Live Web Calculator & Workspace**: [https://boxline-ibkr.vuto-lilt.workers.dev](https://boxline-ibkr.vuto-lilt.workers.dev) · [Vercel Ledger](https://boxline-ibkr.vercel.app)
+- **Live JSON Rates & Quote API**: [https://boxline-ibkr.vuto-lilt.workers.dev/api/rates](https://boxline-ibkr.vuto-lilt.workers.dev/api/rates) · [OpenAPI 3.1](https://boxline-ibkr.vercel.app/openapi.json)
+- **Official MCP Server (`app.vercel.boxline-ibkr/boxline`)**: `https://boxline-ibkr.vuto-lilt.workers.dev/api/mcp`
 
 ## Why Boxline Exists
 
@@ -23,8 +23,13 @@ Price 4-leg European cash-settled short box spreads inside Interactive Brokers (
 ## Quickstart
 
 ```bash
+curl -fsSL https://boxline-ibkr.vuto-lilt.workers.dev/boxline_sync.py -o boxline_sync.py
+
+# 0. Standalone Portfolio Margin vs Short SPX Box after-tax break-even (zero TWS needed!)
+python3 boxline_sync.py --compare-pm --borrow 500000 --nlv 6000000 --months 12
+
+# Optional: install ib_async for live local TWS / IB Gateway 127.0.0.1 dry-run checks
 pip install ib_async
-curl -fsSL https://boxline-ibkr.vercel.app/boxline_sync.py -o boxline_sync.py
 
 # 1. Read-only USD SPX 12-month box quote + local browser workspace #hash URL
 python3 boxline_sync.py --market spx --port 7496 --bills 20000 --months 12 --open-url
@@ -45,7 +50,7 @@ Boxline is published on the Official Model Context Protocol Registry (`app.verce
   "mcpServers": {
     "boxline-ibkr": {
       "type": "http",
-      "url": "https://boxline-ibkr.vercel.app/api/mcp"
+      "url": "https://boxline-ibkr.vuto-lilt.workers.dev/api/mcp"
     }
   }
 }

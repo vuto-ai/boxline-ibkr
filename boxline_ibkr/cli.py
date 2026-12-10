@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Boxline Local IBKR Bridge v2.1 (USD SPX on CBOE + EUR ESTX50 on Eurex)
-Runs 100% locally against your own TWS or IB Gateway session.
+Boxline Local IBKR Bridge v2.2 (USD SPX on CBOE + EUR ESTX50 on Eurex)
+Runs 100% locally against your own TWS or IB Gateway session, plus standalone
+Portfolio Margin & Section 1256 after-tax break-even mode (--compare-pm).
 Zero custody. Zero third-party credentials. Never transmits live orders.
 
 Solves IBKR "Guaranteed-to-Lose combination orders are not allowed" note:
@@ -30,11 +31,14 @@ import urllib.request
 
 try:
     from ib_async import IB, ComboLeg, Contract, LimitOrder, Option
+    HAS_IB_ASYNC = True
 except ImportError:
-    print("Missing dependency: run `pip install ib_async` first.", file=sys.stderr)
-    sys.exit(1)
+    IB = ComboLeg = Contract = LimitOrder = Option = None  # type: ignore[assignment]
+    HAS_IB_ASYNC = False
 
-BOXLINE_APP_URL = "https://boxline-ibkr.vercel.app/app"
+BOXLINE_EDGE_ORIGIN = "https://boxline-ibkr.vuto-lilt.workers.dev"
+BOXLINE_VERCEL_ORIGIN = "https://boxline-ibkr.vercel.app"
+BOXLINE_APP_URL = f"{BOXLINE_EDGE_ORIGIN}/app"
 
 
 def third_friday_expiry(months_ahead: int) -> tuple[str, int]:
@@ -65,17 +69,18 @@ def fetch_boxline_market_rates() -> dict:
             "m60": 4.78,
         },
     }
-    try:
-        req = urllib.request.Request(
-            "https://boxline-ibkr.vercel.app/api/rates",
-            headers={"User-Agent": "boxline-sync/2.1"},
-        )
-        with urllib.request.urlopen(req, timeout=4) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            if isinstance(data, dict) and data.get("spxSpot"):
-                return data
-    except Exception:
-        pass
+    for origin in (BOXLINE_EDGE_ORIGIN, BOXLINE_VERCEL_ORIGIN):
+        try:
+            req = urllib.request.Request(
+                f"{origin}/api/rates",
+                headers={"User-Agent": "boxline-sync/2.2"},
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, dict) and data.get("spxSpot"):
+                    return data
+        except Exception:
+            continue
     return fallback
 
 
@@ -269,13 +274,137 @@ def _is_num(v: str) -> bool:
         return False
 
 
+def run_compare_pm(market_arg: str, borrow: float, nlv: float, months: int, tax_pct: float, as_json: bool) -> None:
+    market_key = "ESTX50_EUR" if market_arg == "estx50" else "SPX_USD"
+    ccy = "EUR" if market_arg == "estx50" else "USD"
+    sym = "EUR " if ccy == "EUR" else "$"
+    quote_payload = None
+    qs = urllib.parse.urlencode(
+        {
+            "borrow": int(round(borrow)),
+            "months": months,
+            "nlv": int(round(nlv)),
+            "market": market_key,
+            "tax": tax_pct,
+        }
+    )
+    for origin in (BOXLINE_EDGE_ORIGIN, BOXLINE_VERCEL_ORIGIN):
+        try:
+            req = urllib.request.Request(
+                f"{origin}/api/quote?{qs}",
+                headers={"User-Agent": "boxline-sync/2.2"},
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, dict) and data.get("ok") and data.get("quote"):
+                    quote_payload = data
+                    break
+        except Exception:
+            continue
+
+    rates = quote_payload["market"] if quote_payload else fetch_boxline_market_rates()
+    q = quote_payload["quote"] if quote_payload else None
+    benchmark = float(rates.get("estrPct", 2.44) if ccy == "EUR" else rates.get("sofrPct", 3.91))
+    box_gross_apr = float(q["impliedAprPct"]) if q else round(pick_matched_rate(market_arg, months, rates), 2)
+    box_after_tax_apr = (
+        float(q["afterTaxAprPct"])
+        if q
+        else round(box_gross_apr * (1.0 - (0.0 if ccy == "EUR" else tax_pct / 100.0)), 2)
+    )
+    ibkr_pm_apr = round(benchmark + (0.95 if borrow <= 1_000_000 else 0.72), 2)
+    syntheticfi_apr = round(box_gross_apr + 0.50, 2)
+    private_bank_apr = round(benchmark + 1.85, 2)
+
+    years = months / 12.0
+    box_after_tax_cost = round(borrow * (box_after_tax_apr / 100.0) * years)
+    pm_personal_cash_cost = round(borrow * (ibkr_pm_apr / 100.0) * years)
+    syntheticfi_after_tax_cost = round(
+        borrow * ((box_after_tax_apr + 0.50) / 100.0) * years
+    )
+    boxline_annual_fee = 1990
+    deep_link = f"{BOXLINE_EDGE_ORIGIN}/?nlv={int(round(nlv))}&borrow={int(round(borrow))}&term={months}&market={market_key}"
+
+    result = {
+        "version": "2.2.0",
+        "market": market_key,
+        "currency": ccy,
+        "portfolioNlv": int(round(nlv)),
+        "borrowAmount": int(round(borrow)),
+        "termMonths": months,
+        "effectiveCapGainsTaxPct": tax_pct,
+        "benchmarkPct": benchmark,
+        "options": {
+            "boxlineSelfDirectedBox": {
+                "grossAprPct": box_gross_apr,
+                "afterTaxPersonalCashAprPct": box_after_tax_apr,
+                "termAfterTaxCost": box_after_tax_cost,
+                "softwareFeeAnnualUsd": boxline_annual_fee,
+                "taxNote": "Section 1256 60/40 capital loss on Form 6781 offsets capital gains even on personal cash withdrawals"
+                if ccy == "USD"
+                else "Unlocks withdrawable EUR cash on IBIE accounts where direct margin cash withdrawals are blocked",
+            },
+            "ibkrFloatingMarginPersonalCash": {
+                "grossAprPct": ibkr_pm_apr,
+                "afterTaxPersonalCashAprPct": ibkr_pm_apr,
+                "termAfterTaxCost": pm_personal_cash_cost,
+                "taxNote": "IRC Sec 163(d) makes margin interest 0% deductible when proceeds fund personal spend, taxes, or real estate",
+            },
+            "managedRiaBox050Bps": {
+                "grossAprPct": syntheticfi_apr,
+                "afterTaxPersonalCashAprPct": round(box_after_tax_apr + 0.50, 2),
+                "termAfterTaxCost": syntheticfi_after_tax_cost,
+                "extraAumFeeVsFlatAnnual": round(borrow * 0.005 * years) - boxline_annual_fee,
+            },
+            "privateBankSbloc": {
+                "grossAprPct": private_bank_apr,
+            },
+        },
+        "netSavingsVsFloatingMarginAfterTax": pm_personal_cash_cost - box_after_tax_cost,
+        "liveCalculatorUrl": deep_link,
+    }
+
+    if as_json:
+        print(json.dumps(result, indent=2))
+        return
+
+    print(f"Boxline v2.2.0 Portfolio Margin & After-Tax Box Comparator ({market_key})")
+    print(
+        f"Book: {sym}{int(round(nlv)):,} NLV | Borrow: {sym}{int(round(borrow)):,} | Term: {months}m | Benchmark: {benchmark:.2f}%"
+    )
+    print("-" * 78)
+    print(f"{'Financing Rail (Personal Cash Withdrawal)':<42} {'Gross APR':>10} {'After-Tax':>10} {'Term Cost':>13}")
+    print("-" * 78)
+    print(
+        f"{'4-Leg Short Box (Sec 1256 Form 6781)' if ccy == 'USD' else '4-Leg Eurex ESTX50 Short Box':<42} "
+        f"{box_gross_apr:>9.2f}% {box_after_tax_apr:>9.2f}% {sym + format(box_after_tax_cost, ','):>13}"
+    )
+    print(
+        f"{'IBKR Floating PM/Tiered Margin (0% ded.)':<42} "
+        f"{ibkr_pm_apr:>9.2f}% {ibkr_pm_apr:>9.2f}% {sym + format(pm_personal_cash_cost, ','):>13}"
+    )
+    print(
+        f"{'0.50% AUM RIA Box Wrapper (SyntheticFi)':<42} "
+        f"{syntheticfi_apr:>9.2f}% {box_after_tax_apr + 0.50:>9.2f}% {sym + format(syntheticfi_after_tax_cost, ','):>13}"
+    )
+    print("-" * 78)
+    print(
+        f"After-tax savings vs floating IBKR margin on personal cash: {sym}{pm_personal_cash_cost - box_after_tax_cost:,}"
+    )
+    print(f"Live interactive curve & WhatIf TWS Basket CSV: {deep_link}")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Boxline local IBKR telemetry + USD SPX / EUR ESTX50 box planner v2.1")
+    parser = argparse.ArgumentParser(description="Boxline local IBKR telemetry + USD SPX / EUR ESTX50 box planner v2.2")
     parser.add_argument("--market", choices=["spx", "estx50"], default="spx", help="spx (USD CBOE) or estx50 (EUR Eurex for IBIE)")
     parser.add_argument("--host", default="127.0.0.1", help="IB Gateway / TWS host")
     parser.add_argument("--port", type=int, default=7496, help="7496 TWS live, 7497 paper, 4001 Gateway")
     parser.add_argument("--client-id", type=int, default=42, help="API client ID")
     parser.add_argument("--bills", type=float, default=15000.0, help="Monthly credit card bills in account currency")
+    parser.add_argument("--borrow", type=float, default=500000.0, help="Target box borrow amount for --compare-pm")
+    parser.add_argument("--nlv", type=float, default=6000000.0, help="Portfolio NLV for --compare-pm")
+    parser.add_argument("--tax", type=float, default=24.0, help="Effective Section 1256 60/40 blended cap-gains tax rate (%%)")
+    parser.add_argument("--compare-pm", action="store_true", help="Run standalone Portfolio Margin vs Short Box after-tax comparison (no TWS needed)")
+    parser.add_argument("--json", action="store_true", help="Output JSON in --compare-pm mode")
     parser.add_argument(
         "--months",
         type=int,
@@ -283,11 +412,19 @@ def main() -> None:
         default=12,
         help="Box spread duration in months (3, 6, 9, 12, 24, 36, 60)",
     )
-    parser.add_argument("--rate", type=float, default=None, help="Override target box borrow APR (%)")
+    parser.add_argument("--rate", type=float, default=None, help="Override target box borrow APR (%%)")
     parser.add_argument("--whatif", action="store_true", help="Run IBKR non-transmitting whatIfOrder margin preview")
     parser.add_argument("--csv", default="", help="Write untransmitted TWS Basket CSV to path")
     parser.add_argument("--open-url", action="store_true", help="Print privacy-safe browser #hash URL for Boxline")
     args = parser.parse_args()
+
+    if args.compare_pm:
+        run_compare_pm(args.market, args.borrow, args.nlv, args.months, args.tax, args.json)
+        return
+
+    if not HAS_IB_ASYNC:
+        print("Missing dependency for live TWS/IB Gateway mode: run `pip install ib_async` first (or use `--compare-pm`).", file=sys.stderr)
+        sys.exit(1)
 
     market = fetch_boxline_market_rates()
     apr_pct = args.rate if args.rate is not None else pick_matched_rate(args.market, args.months, market)
