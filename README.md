@@ -75,3 +75,13 @@ curl -s "https://boxline-ibkr.vercel.app/api/curve?borrow=500000&nlv=3000000&mar
 ## Disclaimer
 
 Boxline is non-custodial financial engineering software, not a bank, broker-dealer, or registered investment advisor. Indicative quotes use live public benchmarks plus exchange complex-order-book spread estimates. Always inspect live CBOE or Eurex quotes and consult a qualified CPA regarding Section 1256 tax treatment in your jurisdiction.
+
+## Zero-Install 1-Line Quickstart (macOS / Linux / Windows)
+
+```bash
+# Auto-detect open IB Gateway / TWS ports (4001/4002/7496/7497) + verify live SOFR/ESTR
+uvx --from git+https://github.com/vuto-ai/boxline-ibkr.git boxline-sync --doctor
+
+# Standalone Portfolio Margin vs Section 1256 Short Box after-tax comparator (no TWS needed)
+uvx --from git+https://github.com/vuto-ai/boxline-ibkr.git boxline-sync --compare-pm --nlv 3000000 --borrow 500000
+```
