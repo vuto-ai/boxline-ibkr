@@ -1,5 +1,7 @@
 # boxline-ibkr: Non-Custodial IBKR Box Spread & WhatIf Margin CLI
 
+[![Boxline MCP connector](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline/badges/score.svg)](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline)
+
 Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
 
 - **Live Web Calculator & Workspace**: [https://boxline-ibkr.vuto-lilt.workers.dev](https://boxline-ibkr.vuto-lilt.workers.dev) · [Vercel Ledger](https://boxline-ibkr.vercel.app)
