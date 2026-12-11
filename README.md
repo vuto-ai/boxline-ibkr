@@ -89,3 +89,4 @@ uvx --from git+https://github.com/vuto-ai/boxline-ibkr.git boxline-sync --compar
 ```
 
 - **Comparison Guides**: [Boxline vs BoxTrades](https://useboxline.com/boxtrades-alternative) · [IBKR SBLOC Alternative vs Schwab PAL](https://useboxline.com/ibkr-sbloc-alternative) · [vs SyntheticFi](https://useboxline.com/syntheticfi-alternative) · [RIA Desk ($1,500/mo flat)](https://useboxline.com/ria-family-office-box-spread)
+- **Live Trader Calculators**: [SPX Box Spread Calculator](https://useboxline.com/spx-box-spread-calculator) · [ESTX50 EUR Calculator](https://useboxline.com/estx50-box-spread-calculator) · [IBKR Margin Rate Calculator](https://useboxline.com/ibkr-margin-rate-calculator) · [IBKR Margin Call Survival Calculator](https://useboxline.com/ibkr-margin-call-calculator) · [Public API & MCP Docs](https://useboxline.com/api-docs)
