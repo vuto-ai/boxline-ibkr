@@ -64,6 +64,8 @@ Available live tools:
 - `price_ibkr_short_box_spread`: Exact 4-leg strikes, implied APR, Section 1256 after-tax APR, and untransmitted TWS Basket CSV.
 - `get_box_spread_term_curve`: Full 3M to 5Y box spread term structure vs tiered IBKR Pro margin.
 - `compare_syntheticfi_karta_break_even`: Dollar break-even vs 0.50% RIA wrappers and broker margin cards.
+- `calculate_form_6781_tax_shield`: models IRC Section 1256 (60% long-term / 40% short-term) Form 6781 after-tax borrowing rate vs non-deductible personal-use margin interest under IRC Section 163(d).
+- `compare_ria_desk_vs_syntheticfi`: compares Boxline flat $1,500/mo ($18,000/yr) RIA & Family Office Desk against 0.50%/yr box-spread wrappers across multi-client advisor books.
 
 ## Public JSON API
 
