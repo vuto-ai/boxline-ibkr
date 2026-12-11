@@ -87,3 +87,5 @@ uvx --from git+https://github.com/vuto-ai/boxline-ibkr.git boxline-sync --doctor
 # Standalone Portfolio Margin vs Section 1256 Short Box after-tax comparator (no TWS needed)
 uvx --from git+https://github.com/vuto-ai/boxline-ibkr.git boxline-sync --compare-pm --nlv 3000000 --borrow 500000
 ```
+
+- **Comparison Guides**: [Boxline vs BoxTrades](https://useboxline.com/boxtrades-alternative) · [IBKR SBLOC Alternative vs Schwab PAL](https://useboxline.com/ibkr-sbloc-alternative) · [vs SyntheticFi](https://useboxline.com/syntheticfi-alternative) · [RIA Desk ($1,500/mo flat)](https://useboxline.com/ria-family-office-box-spread)
