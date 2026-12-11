@@ -2,13 +2,26 @@
 
 [![Boxline MCP connector](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline/badges/score.svg)](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline)
 [![Listed on AllMCPs](https://allmcps.com/api/badge/boxline-ibkr-box-spread-options-desk-mcp?style=shield)](https://allmcps.com/mcp/boxline-ibkr-box-spread-options-desk-mcp)
-[![Live SPX 1Y Box Rate](https://useboxline.com/api/badge?market=SPX_USD&term=12)](https://useboxline.com/?market=SPX_USD) [![Live ESTX50 1Y Box Rate](https://useboxline.com/api/badge?market=ESTX50_EUR&term=12)](https://useboxline.com/?market=ESTX50_EUR) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vuto-ai/boxline-ibkr/blob/main/notebooks/ibkr_spx_estx50_box_spread_calculator.ipynb)
+[![nohumans x402 status](https://nohumans.directory/badge/cca8f021-cd8.svg)](https://nohumans.directory/l/cca8f021-cd8)
+[![x402 Trust Verified Provider](https://img.shields.io/badge/x402--trust-Verified%20Provider-10b981)](https://x402-trust.com/verify/useboxline.com)
+[![Live SPX 1Y Box Rate](https://useboxline.com/api/badge?market=SPX_USD&term=12)](https://useboxline.com/?market=SPX_USD) [![Live ESTX50 1Y Box Rate](https://useboxline.com/api/badge?market=ESTX50_EUR&term=12)](https://useboxline.com/?market=ESTX50_EUR) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vuto-ai/boxline-ibkr/blob/main/notebooks/spx_estx50_box_spread_study_dec2026.ipynb)
 
 Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
 
-- **Live Web Calculator & Workspace**: [https://useboxline.com](https://useboxline.com) · [Open Live Notebook in Colab](https://colab.research.google.com/github/vuto-ai/boxline-ibkr/blob/main/examples/ibkr_box_vs_margin.ipynb)
-- **Live JSON Rates & Quote API**: [https://useboxline.com/api/rates](https://useboxline.com/api/rates) · [OpenAPI 3.1](https://useboxline.com/openapi.json)
+- **Live Web Calculator & $0 7-Day Free Trial**: [https://useboxline.com](https://useboxline.com) · [Reproducible Colab Study](https://colab.research.google.com/github/vuto-ai/boxline-ibkr/blob/main/notebooks/spx_estx50_box_spread_study_dec2026.ipynb)
+- **Live JSON Rates & Dual-Rail x402 / Tempo MPP API**: [https://useboxline.com/api/rates](https://useboxline.com/api/rates) · [OpenAPI 3.1](https://useboxline.com/openapi.json) · [x402 Trust Verified](https://x402-trust.com/verify/useboxline.com)
 - **Official MCP Registry (`com.useboxline/boxline` v1.3.0)**: `https://useboxline.com/api/mcp`
+
+## Broker Margin vs SPX Box Spreads ($200,000 Borrowed)
+
+| Venue | Headline Rate | Annual Interest | Boxline Comparison Guide |
+| :--- | :--- | :--- | :--- |
+| **E*TRADE Margin** | `11.70%` | `$23,400/yr` | [E*TRADE vs SPX Box](https://useboxline.com/etrade-margin-rates-vs-box-spread) |
+| **Schwab Margin** | `11.50%` | `$23,000/yr` | [Schwab vs SPX Box](https://useboxline.com/schwab-margin-rates-vs-box-spread) |
+| **Fidelity Margin** | `11.33%` | `$22,660/yr` | [Interactive Broker Switcher](https://useboxline.com/?broker=fidelity) |
+| **Wealthfront PLOC** | `8.15%` | `$16,300/yr` | [Wealthfront PLOC vs SPX Box](https://useboxline.com/wealthfront-portfolio-line-of-credit-vs-box-spread) |
+| **IBKR Pro Blended** | `6.83%` | `$13,660/yr` | [IBKR vs SPX Box](https://useboxline.com/?broker=ibkr) |
+| **SPX Short Box (Section 1256 After-Tax)** | **`~3.12%`** | **`~$6,240/yr`** | [Live Calculator ($0 7-Day Trial)](https://useboxline.com/) |
 
 ## Why Boxline Exists
 
@@ -47,7 +60,7 @@ python3 boxline_sync.py --market spx --port 7497 --bills 25000 --months 60 --wha
 
 ## Use in Claude Code, Cursor, or Quant Agents (MCP)
 
-Boxline is published on the Official Model Context Protocol Registry (`app.vercel.boxline-ibkr/boxline`) as a zero-auth streamable HTTP MCP server:
+Boxline is published on the Official Model Context Protocol Registry (`com.useboxline/boxline` v1.3.0) as a zero-auth streamable HTTP MCP server:
 
 ```json
 {
