@@ -12,6 +12,17 @@ Price 4-leg European cash-settled short box spreads inside Interactive Brokers (
 - **Live JSON Rates & Dual-Rail x402 / Tempo MPP API**: [https://useboxline.com/api/rates](https://useboxline.com/api/rates) · [OpenAPI 3.1](https://useboxline.com/openapi.json) · [x402 Trust Verified](https://x402-trust.com/verify/useboxline.com)
 - **Official MCP Registry (`com.useboxline/boxline` v1.3.0)**: `https://useboxline.com/api/mcp`
 
+## 1 Command Quickstart: Broker Margin vs Box Spread APR
+
+Zero dependencies, stdlib only, no account or API key needed. Compare what your broker charges on a cash borrow against the live CBOE SPX or Eurex ESTX50 box spread implied APR, including the IRS Section 1256 after-tax view:
+
+```bash
+curl -fsSL https://useboxline.com/boxline_margin_check.py -o boxline_margin_check.py
+python3 boxline_margin_check.py --borrow 500000 --broker schwab
+```
+
+Supported brokers: `ibkr`, `schwab`, `fidelity`, `etrade`, `wealthfront`, `eu_lombard`. Add `--json` for machine output, `--months 24` for a longer term, or `--offline` to skip the live rates fetch. Every run prints your direct trial link (`https://useboxline.com/?broker=<broker>`) and the live MCP endpoint (`https://useboxline.com/api/mcp`).
+
 ## Broker Margin vs SPX Box Spreads ($200,000 Borrowed)
 
 | Venue | Headline Rate | Annual Interest | Boxline Comparison Guide |
