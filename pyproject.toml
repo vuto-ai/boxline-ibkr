@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "boxline-ibkr"
-version = "2.3.0"
+version = "2.2.0"
 description = "Read-only Interactive Brokers (TWS / IB Gateway) short box spread calculator, WhatIf margin verifier, and untransmitted Basket CSV generator for USD SPX (CBOE) and EUR ESTX50 (Eurex)."
 readme = "README.md"
 license = { text = "MIT" }
@@ -31,11 +31,11 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://boxline-ibkr.vuto-lilt.workers.dev"
-Calculator = "https://boxline-ibkr.vuto-lilt.workers.dev/app"
-Documentation = "https://boxline-ibkr.vuto-lilt.workers.dev/llms.txt"
-OpenAPI = "https://boxline-ibkr.vercel.app/openapi.json"
-MCP = "https://boxline-ibkr.vuto-lilt.workers.dev/api/mcp"
+Homepage = "https://useboxline.com"
+Calculator = "https://useboxline.com/app"
+Documentation = "https://useboxline.com/llms.txt"
+OpenAPI = "https://useboxline.com/openapi.json"
+MCP = "https://useboxline.com/api/mcp"
 
 [project.scripts]
 boxline-sync = "boxline_ibkr.cli:main"
