@@ -5,9 +5,9 @@
 
 Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
 
-- **Live Web Calculator & Workspace**: [https://useboxline.com](https://useboxline.com) · [Vercel Ledger](https://useboxline.com)
+- **Live Web Calculator & Workspace**: [https://useboxline.com](https://useboxline.com) · [Open Live Notebook in Colab](https://colab.research.google.com/github/vuto-ai/boxline-ibkr/blob/main/examples/ibkr_box_vs_margin.ipynb)
 - **Live JSON Rates & Quote API**: [https://useboxline.com/api/rates](https://useboxline.com/api/rates) · [OpenAPI 3.1](https://useboxline.com/openapi.json)
-- **Official MCP Server (`app.vercel.boxline-ibkr/boxline`)**: `https://useboxline.com/api/mcp`
+- **Official MCP Registry (`com.useboxline/boxline` v1.3.0)**: `https://useboxline.com/api/mcp`
 
 ## Why Boxline Exists
 
