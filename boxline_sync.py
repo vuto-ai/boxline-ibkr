@@ -36,8 +36,8 @@ except ImportError:
     IB = ComboLeg = Contract = LimitOrder = Option = None  # type: ignore[assignment]
     HAS_IB_ASYNC = False
 
-BOXLINE_EDGE_ORIGIN = "https://boxline-ibkr.vuto-lilt.workers.dev"
-BOXLINE_VERCEL_ORIGIN = "https://boxline-ibkr.vercel.app"
+BOXLINE_EDGE_ORIGIN = "https://useboxline.com"
+BOXLINE_VERCEL_ORIGIN = "https://useboxline.com"
 BOXLINE_APP_URL = f"{BOXLINE_EDGE_ORIGIN}/app"
 
 
@@ -429,7 +429,7 @@ def run_doctor(host: str = "127.0.0.1", as_json: bool = False) -> int:
         (7496, "TWS (Live)"),
         (7497, "TWS (Paper)"),
     ]
-    RATES_URL = "https://boxline-ibkr.vuto-lilt.workers.dev/api/rates"
+    RATES_URL = "https://useboxline.com/api/rates"
 
     def _port_open(port: int) -> bool:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
