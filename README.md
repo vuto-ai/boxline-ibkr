@@ -74,6 +74,18 @@ curl -s "https://useboxline.com/api/quote?borrow=500000&months=12&nlv=3000000&ma
 curl -s "https://useboxline.com/api/curve?borrow=500000&nlv=3000000&market=ESTX50_EUR" | jq .
 ```
 
+## Metered x402 Base USDC API
+
+Machine-payable endpoints settle per call in USDC on Base, no API key or signup:
+
+| Endpoint | Price | Returns |
+| --- | --- | --- |
+| `https://useboxline.com/api/x402/live-box-quote` | $0.01 | Live SPX or ESTX50 box quote with strikes, implied APR, and after-tax APR |
+| `https://useboxline.com/api/x402/institutional-pack` | $0.05 | Full institutional pack: term ladder, margin cushion, and TWS Basket CSV |
+| `https://useboxline.com/api/x402/ria-tearsheet` | $0.10 | Multi-client RIA tearsheet with per-client break-even vs 0.50% wrappers |
+
+Discovery manifest: `https://useboxline.com/.well-known/x402.json` (verified on x402scan.com).
+
 ## Disclaimer
 
 Boxline is non-custodial financial engineering software, not a bank, broker-dealer, or registered investment advisor. Indicative quotes use live public benchmarks plus exchange complex-order-book spread estimates. Always inspect live CBOE or Eurex quotes and consult a qualified CPA regarding Section 1256 tax treatment in your jurisdiction.
