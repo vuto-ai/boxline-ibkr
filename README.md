@@ -1,21 +1,21 @@
 # boxline-ibkr: Non-Custodial IBKR Box Spread & WhatIf Margin CLI
 
 [![Boxline MCP connector](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline/badges/score.svg)](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline)
-[![Live SPX 1Y Box Rate](https://boxline-ibkr.vuto-lilt.workers.dev/api/badge?market=SPX_USD&term=12)](https://boxline-ibkr.vuto-lilt.workers.dev/?market=SPX_USD) [![Live ESTX50 1Y Box Rate](https://boxline-ibkr.vuto-lilt.workers.dev/api/badge?market=ESTX50_EUR&term=12)](https://boxline-ibkr.vuto-lilt.workers.dev/?market=ESTX50_EUR)
+[![Live SPX 1Y Box Rate](https://useboxline.com/api/badge?market=SPX_USD&term=12)](https://useboxline.com/?market=SPX_USD) [![Live ESTX50 1Y Box Rate](https://useboxline.com/api/badge?market=ESTX50_EUR&term=12)](https://useboxline.com/?market=ESTX50_EUR)
 
 Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
 
-- **Live Web Calculator & Workspace**: [https://boxline-ibkr.vuto-lilt.workers.dev](https://boxline-ibkr.vuto-lilt.workers.dev) · [Vercel Ledger](https://boxline-ibkr.vercel.app)
-- **Live JSON Rates & Quote API**: [https://boxline-ibkr.vuto-lilt.workers.dev/api/rates](https://boxline-ibkr.vuto-lilt.workers.dev/api/rates) · [OpenAPI 3.1](https://boxline-ibkr.vercel.app/openapi.json)
-- **Official MCP Server (`app.vercel.boxline-ibkr/boxline`)**: `https://boxline-ibkr.vuto-lilt.workers.dev/api/mcp`
+- **Live Web Calculator & Workspace**: [https://useboxline.com](https://useboxline.com) · [Vercel Ledger](https://useboxline.com)
+- **Live JSON Rates & Quote API**: [https://useboxline.com/api/rates](https://useboxline.com/api/rates) · [OpenAPI 3.1](https://useboxline.com/openapi.json)
+- **Official MCP Server (`app.vercel.boxline-ibkr/boxline`)**: `https://useboxline.com/api/mcp`
 
 ## Why Boxline Exists
 
-1. **Zero RIA Custody or 0.50% AUM Drag**: Advisory box-spread wrappers charge ~0.50%/yr on borrowed principal and require linking an external advisor to your brokerage account ([Break-Even Calculator vs SyntheticFi](https://boxline-ibkr.vercel.app/syntheticfi-alternative) · [vs Haven Finance](https://boxline-ibkr.vercel.app/haven-finance-alternative)). Above $398,000 borrowed, flat software beats a 0.50% percentage fee every year.
-2. **IBIE (EU) Margin Cash Withdrawal Workaround**: Interactive Brokers Ireland restricts direct margin cash withdrawals. A 4-leg European cash-settled **ESTX50** short box on Eurex credits settled EUR option proceeds near **ECB ESTR + 30 bps** without selling appreciated equities ([IBIE EU Eurex Playbook](https://boxline-ibkr.vercel.app/ibie-eu-box-spread)).
-3. **Fix IBKR `"Guaranteed-to-Lose combination orders are not allowed"`**: Short box spreads borrow cash today and repay fixed face value at expiration. Routing all 4 legs (`[SELL Call K1, BUY Put K1, BUY Call K2, SELL Put K2]`) as one atomic CBOE/Eurex `BAG` combo with `BUY` + negative limit credit and running `whatIfOrder` first eliminates blind TWS rejects ([IBKR Combo Reject Fix](https://boxline-ibkr.vercel.app/ibkr-guaranteed-to-lose-fix)).
-4. **IRC Section 1256 (60/40 Form 6781) After-Tax Math**: SPX index options report 60% long-term / 40% short-term capital gain or loss regardless of holding period, unlike non-deductible personal consumption margin interest ([Section 1256 Calculator](https://boxline-ibkr.vercel.app/spx-section-1256-tax-calculator)).
-5. **Keep Your Existing Cards Globally**: Wrap Amex, Chase, Wise, or Revolut across IBLLC (US), IBIE (EU), IBUK (UK), IBSG (SG), and IBHK (HK) instead of switching to a $300/yr US-only broker card ([vs Karta Visa](https://boxline-ibkr.vercel.app/karta-ibkr-alternative)).
+1. **Zero RIA Custody or 0.50% AUM Drag**: Advisory box-spread wrappers charge ~0.50%/yr on borrowed principal and require linking an external advisor to your brokerage account ([Break-Even Calculator vs SyntheticFi](https://useboxline.com/syntheticfi-alternative) · [vs Haven Finance](https://useboxline.com/haven-finance-alternative)). Above $398,000 borrowed, flat software beats a 0.50% percentage fee every year.
+2. **IBIE (EU) Margin Cash Withdrawal Workaround**: Interactive Brokers Ireland restricts direct margin cash withdrawals. A 4-leg European cash-settled **ESTX50** short box on Eurex credits settled EUR option proceeds near **ECB ESTR + 30 bps** without selling appreciated equities ([IBIE EU Eurex Playbook](https://useboxline.com/ibie-eu-box-spread)).
+3. **Fix IBKR `"Guaranteed-to-Lose combination orders are not allowed"`**: Short box spreads borrow cash today and repay fixed face value at expiration. Routing all 4 legs (`[SELL Call K1, BUY Put K1, BUY Call K2, SELL Put K2]`) as one atomic CBOE/Eurex `BAG` combo with `BUY` + negative limit credit and running `whatIfOrder` first eliminates blind TWS rejects ([IBKR Combo Reject Fix](https://useboxline.com/ibkr-guaranteed-to-lose-fix)).
+4. **IRC Section 1256 (60/40 Form 6781) After-Tax Math**: SPX index options report 60% long-term / 40% short-term capital gain or loss regardless of holding period, unlike non-deductible personal consumption margin interest ([Section 1256 Calculator](https://useboxline.com/spx-section-1256-tax-calculator)).
+5. **Keep Your Existing Cards Globally**: Wrap Amex, Chase, Wise, or Revolut across IBLLC (US), IBIE (EU), IBUK (UK), IBSG (SG), and IBHK (HK) instead of switching to a $300/yr US-only broker card ([vs Karta Visa](https://useboxline.com/karta-ibkr-alternative)).
 
 ## Security & Zero-Custody Architecture
 
@@ -26,7 +26,7 @@ Price 4-leg European cash-settled short box spreads inside Interactive Brokers (
 ## Quickstart
 
 ```bash
-curl -fsSL https://boxline-ibkr.vuto-lilt.workers.dev/boxline_sync.py -o boxline_sync.py
+curl -fsSL https://useboxline.com/boxline_sync.py -o boxline_sync.py
 
 # 0. Standalone Portfolio Margin vs Short SPX Box after-tax break-even (zero TWS needed!)
 python3 boxline_sync.py --compare-pm --borrow 500000 --nlv 6000000 --months 12
@@ -53,7 +53,7 @@ Boxline is published on the Official Model Context Protocol Registry (`app.verce
   "mcpServers": {
     "boxline-ibkr": {
       "type": "http",
-      "url": "https://boxline-ibkr.vuto-lilt.workers.dev/api/mcp"
+      "url": "https://useboxline.com/api/mcp"
     }
   }
 }
@@ -70,8 +70,8 @@ Available live tools:
 ## Public JSON API
 
 ```bash
-curl -s "https://boxline-ibkr.vercel.app/api/quote?borrow=500000&months=12&nlv=3000000&market=SPX_USD" | jq .
-curl -s "https://boxline-ibkr.vercel.app/api/curve?borrow=500000&nlv=3000000&market=ESTX50_EUR" | jq .
+curl -s "https://useboxline.com/api/quote?borrow=500000&months=12&nlv=3000000&market=SPX_USD" | jq .
+curl -s "https://useboxline.com/api/curve?borrow=500000&nlv=3000000&market=ESTX50_EUR" | jq .
 ```
 
 ## Disclaimer
