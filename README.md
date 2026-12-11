@@ -1,7 +1,7 @@
 # boxline-ibkr: Non-Custodial IBKR Box Spread & WhatIf Margin CLI
 
 [![Boxline MCP connector](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline/badges/score.svg)](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline)
-[![Live SPX 1Y Box Rate](https://useboxline.com/api/badge?market=SPX_USD&term=12)](https://useboxline.com/?market=SPX_USD) [![Live ESTX50 1Y Box Rate](https://useboxline.com/api/badge?market=ESTX50_EUR&term=12)](https://useboxline.com/?market=ESTX50_EUR)
+[![Live SPX 1Y Box Rate](https://useboxline.com/api/badge?market=SPX_USD&term=12)](https://useboxline.com/?market=SPX_USD) [![Live ESTX50 1Y Box Rate](https://useboxline.com/api/badge?market=ESTX50_EUR&term=12)](https://useboxline.com/?market=ESTX50_EUR) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vuto-ai/boxline-ibkr/blob/main/notebooks/ibkr_spx_estx50_box_spread_calculator.ipynb)
 
 Price 4-leg European cash-settled short box spreads inside Interactive Brokers (**USD SPX on CBOE** + **EUR ESTX50 on Eurex**), inspect live `whatIfOrder` initial and maintenance margin impacts strictly on `127.0.0.1`, and export untransmitted TWS Basket CSVs (`Transmit=FALSE`).
 
