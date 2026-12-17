@@ -1,5 +1,7 @@
 # boxline-ibkr: Non-Custodial IBKR Box Spread & WhatIf Margin CLI
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-vuto-ai-boxline-ibkr-41c4ed69/badge.svg)](https://www.tensorblock.co/mcp/servers/github-vuto-ai-boxline-ibkr-41c4ed69)
+
 [![Boxline MCP connector](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline/badges/score.svg)](https://glama.ai/mcp/connectors/app.vercel.boxline-ibkr/boxline)
 [![Listed on AllMCPs](https://allmcps.com/api/badge/boxline-ibkr-box-spread-options-desk-mcp?style=shield)](https://allmcps.com/mcp/boxline-ibkr-box-spread-options-desk-mcp)
 [![nohumans x402 status](https://nohumans.directory/badge/cca8f021-cd8.svg)](https://nohumans.directory/l/cca8f021-cd8)
